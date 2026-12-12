@@ -16,6 +16,8 @@
 \usepackage{colortbl}
 \usepackage{tabularx}
 \usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
 \geometry{margin=1in}
 \hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
 \captionsetup{font=small,labelfont=bf,skip=8pt,justification=centering}
@@ -24,19 +26,19 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible,keepspaces=true,backgroundcolor=\color{black!2}}
 
-\title{CAET-QC: Crypto-Agile Escrow Transcripts with Quantum Canaries for Privacy-Preserving Peer-to-Peer Marketplaces on dweb}
+\title{CAET-QC: Crypto-Agile Escrow Transcripts with Post-Quantum Migration Canaries for Peer-to-Peer Marketplaces}
 \author{Muhammad Awais Javed\\GM R\&D, Bahria Innovation (BIC), Bahria University, Islamabad, Pakistan\\\texttt{awaisjaved.bic@bahria.edu.pk}}
-\date{May 2026\\\small Research Paper --- Prototype and Security Architecture (v0.4)}
+\date{12 December 2026\\\small Research Paper --- Protocol Specification and P0 Prototype (v0.5)}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Peer-to-peer (P2P) marketplaces reduce platform custody and censorship risk, but they still require verifiable evidence for escrow, delivery, and dispute resolution. Most decentralized marketplace designs focus on payment or transport privacy while treating escrow evidence as an implementation detail with static cryptographic assumptions. This is increasingly dangerous under \emph{harvest-now, decrypt-later} (HNDL) pressure: adversaries can capture signed transcripts, key material, or encrypted delivery metadata today and exploit future quantum advances against legacy public-key cryptography. The result is a migration problem: once evidence is recorded with non-agile cryptography, later validation, re-signing, and dispute audit become fragile.
+Peer-to-peer (P2P) marketplaces need durable evidence for offers, orders, delivery, and dispute outcomes even when no central operator controls the transaction record. This paper presents \textbf{CAET-QC} (Crypto-Agile Escrow Transcripts with Post-Quantum Migration Canaries), a proposed evidence protocol for recording marketplace events with canonical encoding, complete-event cryptographic binding, explicit algorithm and policy identifiers, hash-linked history, and independently witnessed checkpoints. A migration canary is defined narrowly as a post-quantum (PQ) attestation attached to selected events before a policy requires PQ verification; it is not a quantum-computing early-warning signal and does not itself prove long-term authenticity.
 
-This paper introduces \textbf{CAET-QC} (\textbf{C}rypto-\textbf{A}gile \textbf{E}scrow \textbf{T}ranscript with \textbf{Q}uantum \textbf{C}anaries), a tamper-evident, append-only escrow transcript designed as a \emph{present-hardware} migration shortcut. CAET-QC represents each marketplace event as a canonicalized payload with an explicit hash algorithm, previous-hash link, key identifier, algorithm identifier, and one or more signature slots. The ``quantum canary'' mechanism attaches hybrid classical+post-quantum (PQ) signatures to high-value events, enabling policy-driven migration from classical acceptance to hybrid or PQ-required verification without rewriting the transcript model or requiring quantum hardware.
+The paper separates two distinct quantum-era risks: harvest-now-decrypt-later (HNDL) exposure of confidential delivery data, and future forgery or loss of confidence in legacy public-key signatures used to authenticate historical evidence. CAET-QC addresses the latter through contemporaneous event commitments, policy-governed hybrid-signature verification, witnessed transcript checkpoints, and assurance renewal before an algorithm's security is considered unreliable. HNDL protection for confidential payloads requires a separate key-establishment and encryption design; signatures alone do not provide confidentiality.
 
-We instantiate CAET-QC in \textbf{dweb-bazaar}, a privacy-preserving marketplace module built on \textbf{dweb}, a P2P self-domain hosting OS. The prototype combines signed listings/orders, a 2-of-3 Monero multisig escrow state machine, Tor-first transport assumptions, non-custodial XMR wallet integration, and local GUI/API surfaces for store and wallet status. We also evaluate quantum-defense options (QRNG, hybrid signatures, QKD, quantum signatures, quantum money, quantum-secured custody, AI-tuned hybrids) against a practical constraint: public verification must remain possible on present classical hardware. The implementation is a P0 scaffold: it validates the transcript model, cryptographic agility hooks, and local system integration, but it does not claim production readiness, real Monero multisig RPC completion, or quantum safety for underlying payment networks.
+We instantiate the design in \textbf{dweb-bazaar}, a P2P marketplace prototype on \textbf{dweb}. The inspected P0 code provides local GUI/API surfaces, envelope and hash-chain scaffolding, an Ed25519 verification hook, and PQ algorithm slots. It does not yet authenticate every field of the complete event in the signature, use an authenticated key registry, implement PQ signing or verification, provide independent transparency witnesses, complete Monero multisig settlement, or enforce Tor-only egress. Accordingly, CAET-QC is presented as a protocol proposal and early prototype, not a production security system. We specify its event model, verification rules, migration lifecycle, threat model, and reproducible evaluation plan.
 \end{abstract}
 
 \noindent\textbf{Keywords:} dweb, peer-to-peer marketplace, escrow transcript, crypto-agility, post-quantum cryptography, Monero multisig, Tor, verifiable evidence
@@ -46,20 +48,22 @@ Digital marketplaces ordinarily concentrate identity, payment, content, and disp
 
 \textbf{dweb} is a P2P self-domain hosting OS that provides the substrate for this work \cite{dweb}. It combines local-first services, peer identity, \texttt{.dweb} domain registration/binding, browser-based UI, and self-hosted runtime components. The goal of dweb is to make personal and community infrastructure operable without dependence on a central hosting platform. \textbf{dweb-bazaar} extends this substrate into a privacy-preserving marketplace for lawful digital goods and services.
 
-The central research problem addressed here is not merely how to add payments to a P2P marketplace. It is how to record escrow evidence so that it remains \emph{verifiable, tamper-evident, minimally disclosing, and cryptographically migratable}. This problem becomes more acute under long-lived disputes and post-quantum transition planning. NIST has standardized ML-KEM, ML-DSA, and SLH-DSA as PQ cryptographic primitives \cite{nist-pqc,nist-fips203,nist-fips204,nist-fips205}, while quantum algorithms such as Shor's and Grover's motivate migration planning for public-key and symmetric security margins respectively \cite{shor,grover}. A marketplace that hard-codes one signature or hash assumption into its escrow log makes future verification and policy migration costly.
+The central research problem is how a P2P marketplace can preserve evidence that remains verifiable across long-lived disputes and cryptographic transitions. Two distinct quantum-era risks motivate this work. First, HNDL threatens confidentiality: an adversary may collect encrypted delivery payloads or sensitive metadata now and attempt decryption later if the key-establishment mechanism is quantum-vulnerable. Second, a future cryptanalytically relevant quantum computer may undermine public-key signature schemes based on factoring or discrete logarithms, making historical authenticity claims harder to validate. The remedies differ: PQ key establishment and encryption address confidentiality migration, while PQ signatures, trusted timestamps, witnessed checkpoints, and renewal address long-term evidence authenticity \cite{rfc9958,nist-ir8547}.
 
-The quantum threat to legacy encryption is not only a future decryption event; it is also a present records problem. Escrow transcripts, signed receipts, delivery commitments, and encrypted metadata may be captured now and audited years later. If those records depend on legacy-only signatures or non-agile formats, an attacker or a future verifier faces a break-once/run-everywhere failure: one broken assumption invalidates confidence in the whole evidence trail. CAET-QC addresses this by making cryptographic assumptions explicit, versioned, and replaceable on present hardware.
+CAET-QC treats escrow evidence as a first-class, versioned protocol object. Every event is intended to bind its complete semantic body—not merely its payload—to a canonical digest. The event includes its order and event identifiers, actor and role, event type, sequence, timestamp, policy epoch, previous-event commitment, and payload commitment. A signature record references the digest, algorithm profile, key identifier, and signer role. A transcript is only called append-only verifiable when its committed history is anchored by independently retained checkpoints or witnesses; a local hash chain alone can be rewritten by an operator who controls the entire local copy.
 
-We propose \textbf{CAET-QC}, a Crypto-Agile Escrow Transcript with Quantum Canaries. CAET-QC treats escrow evidence as a first-class, versioned data structure. Every event is hash-linked to its predecessor, canonically serialized, signed under an explicit algorithm, and capable of carrying additional PQ canary signatures. The canary is not a claim that the whole system is quantum-safe; it is a controlled mechanism for observing, testing, and enforcing cryptographic migration.
+The term \emph{migration canary} is used in this paper for a PQ signature or attestation added to selected events before PQ verification becomes mandatory. This is a transcript-level migration mechanism. It is distinct from quantum-canary mechanisms intended to warn that quantum capabilities have reached a threshold. Hybrid signature design is itself subtle: component signatures can be separable, stripped, or misinterpreted unless the policy and verification profile are explicit. We therefore do not claim novelty for dual signatures in isolation; the contribution is their integration with escrow event semantics, policy epochs, checkpoint witnessing, and historical assurance renewal \cite{rfc9955,rfc9958}.
 
 \subsection{Contributions}
-The paper makes the following contributions:
+The paper makes four scoped contributions:
 \begin{enumerate}[leftmargin=*]
-  \item \textbf{CAET-QC transcript model:} a crypto-agile, hash-chained escrow evidence format with explicit algorithm identifiers, key identifiers, signature slots, and verification rules for P2P marketplace events.
-  \item \textbf{Quantum canary migration mechanism:} a hybrid-signature policy for high-value escrow events that supports gradual migration from classical to post-quantum verification without changing the transcript abstraction.
-  \item \textbf{dweb-bazaar instantiation:} a privacy-preserving marketplace architecture on dweb that combines signed listings/orders, 2-of-3 Monero multisig escrow workflow, Tor-first transport assumptions, and non-custodial XMR wallet integration.
-  \item \textbf{Prototype and security analysis:} a P0 local implementation, GUI/API surface, threat model, and honest limitation analysis distinguishing implemented controls from planned controls.
+  \item \textbf{Complete-event transcript model:} a canonical, versioned escrow event format that binds all security-relevant event fields to signatures and predecessor commitments.
+  \item \textbf{Policy-governed migration canaries:} a staged verification policy for classical, PQ-canary, hybrid-required, and PQ-primary events, with explicit anti-stripping and anti-downgrade requirements.
+  \item \textbf{Transcript assurance renewal:} a proposed lifecycle for signed checkpoints, independent witnesses, consistency proofs, and renewal of historical commitments before the underlying assurance becomes unreliable.
+  \item \textbf{dweb-bazaar instantiation and evaluation plan:} an honest assessment of the current P0 scaffold and a reproducible test plan for protocol correctness, adversarial cases, performance, and operational boundaries.
 \end{enumerate}
+
+\section{Background and Related Work}
 
 \section{Background and Related Work}
 \subsection{dweb as a P2P Substrate}
