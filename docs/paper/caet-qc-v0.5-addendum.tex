@@ -1,0 +1,39 @@
+% CAET-QC v0.5 protocol addendum
+% This addendum accompanies the full compiled LaTeX source in the v0.5 release ZIP.
+\section{CAET-QC v0.5 Protocol Addendum}
+\subsection{Complete-event binding}
+For event index $i$, define the immutable semantic body
+\[
+B_i=\langle v,id_i,oid_i,\tau_i,a_i,r_i,q_i,t_i,e_i,h_{i-1},\alpha_h,p_i,d_i\rangle.
+\]
+The event digest is
+\[
+D_i=H_{\alpha_h}(\texttt{CAET-QC:event:v1}\parallel\mathsf{C14N}(B_i)).
+\]
+The body binds version, event ID, order ID, event type, actor, role, sequence, timestamp, policy epoch, predecessor commitment, hash profile, payload reference and payload digest. Signature records bind this digest and protocol profile. The verifier must resolve keys from an authenticated registry and enforce key status, actor binding, role and event-type authorization. A signature over the payload digest alone is insufficient.
+
+\subsection{Canonicalization}
+The current custom recursive JSON serializer is not a cross-language canonicalization guarantee. The v0.5 implementation target is RFC 8785 JCS subject to I-JSON constraints, or a separately specified deterministic CBOR profile. Each schema version must select one exact encoding and publish interoperability test vectors.
+
+\subsection{Migration policy}
+\begin{table}[h]
+\centering
+\begin{tabular}{p{2.4cm}p{4cm}p{7cm}}
+\hline
+Profile & Required evidence & Acceptance rule\\\hline
+Classical & Approved classical signature & Validate signature, key, role and epoch; not PQ-resistant.\\
+Canary & Classical plus PQ attestation & Verify both where configured; missing canary is not a verified hybrid event.\\
+Hybrid-required & Both approved components & Reject missing, invalid, stripped or mismatched component; no fallback.\\
+PQ-primary & Approved PQ profile & Reject classical-only evidence; enforce revocation and epoch.\\\hline
+\end{tabular}
+\end{table}
+Use a reviewed hybrid-signature profile; do not invent a combiner or permit arbitrary algorithm pairs.
+
+\subsection{Witnessed checkpoints and assurance renewal}
+A local hash chain can be rewritten by an operator controlling its only copy. At checkpoint interval $k$, compute a Merkle root over ordered event commitments and publish a signed checkpoint with transcript ID, sequence range, root, policy epoch, hash profile and timestamp. Independent witnesses retain and sign checkpoints. Clients verify inclusion and consistency proofs. A later PQ signature cannot prove that an event existed at its claimed earlier time unless a trustworthy contemporaneous commitment exists. Renew assurance before the old signature/hash profile becomes unreliable. If an old key is suspected compromised, its signature alone cannot authorize recovery.
+
+\subsection{Expanded threats}
+The v0.5 threat model includes signature stripping, policy rollback, replay, key substitution, unauthorized role claims, event equivocation, historical forgery, HNDL confidentiality exposure, witness collusion/outage and endpoint compromise. Controls include signed monotonic policy epochs, authenticated key bindings, unique event IDs and sequences, independent checkpoints, consistency proofs, separate PQ key-establishment for confidential payloads, and explicit recovery governance.
+
+\subsection{Implementation status}
+The current P0 code verifies a payload hash rather than a complete semantic event digest; uses a custom serializer rather than full RFC 8785; does not authenticate actor-to-key bindings or role authorization; contains PQ placeholders without a configured ML-DSA/SLH-DSA provider; and does not implement independent witnesses, complete Monero multisig or marketplace-specific Tor egress. The v0.5 protocol is a specification proposal, not implemented security functionality.
