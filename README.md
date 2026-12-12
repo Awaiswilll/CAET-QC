@@ -1,111 +1,50 @@
 # CAET-QC
 
-**Crypto-Agile Escrow Transcript with Quantum Canaries** — a privacy-preserving P2P marketplace module built on [dweb](https://github.com/Awaiswilll/dweb).
+**Crypto-Agile Escrow Transcripts with Post-Quantum Migration Canaries for Peer-to-Peer Marketplaces** — a proposed evidence protocol instantiated in the dweb-bazaar P2P marketplace prototype.
 
-CAET-QC extends dweb with `dweb-bazaar`: a non-custodial store for lawful digital goods where listings/orders are signed, delivery is P2P, and settlement is designed around **2-of-3 Monero multisig escrow**. The CAET-QC mechanism makes escrow evidence **hash-chained, signed, and migration-ready** for post-quantum (PQ) signature schemes without claiming that Monero/EVM themselves are quantum-safe.
-
-> Status: **P0 scaffold / testable local prototype**. Not production-ready. No custodial wallet, no real multisig RPC flow yet.
-
-## Screenshots
-
-| My dweb store (demo products + price tags) | XMR Wallet integration (status only, no secrets) |
-|:---:|:---:|
-| ![My dweb store](docs/screenshots/store-demo.png) | ![XMR Wallet integration](docs/screenshots/xmr-wallet-integration.png) |
-
-| dweb GUI |
-|:---:|
-| ![dweb GUI](docs/screenshots/gui-main.png) |
-
-## What this repo contains
-
-This repository is a dweb fork/branch carrying the CAET-QC / `dweb-bazaar` module:
-
-- **My dweb store** GUI (demo listings with XMR price tags, escrow-required labels)
-- **XMR Wallet integration** panel (local Monero CLI/RPC detection; non-custodial; no seeds/spend keys/balances exposed)
-- **Bazaar API** scaffold (`/api/bazaar/*`) for listings/orders/transitions
-- **Wallet status API** (`/api/wallet/status`) for safe local integration status
-- **CAET-QC crypto-agility primitives** (algorithm-agile envelopes, hash-chained escrow transcript, ed25519 verification hook, PQ signature slots)
-- **Hardened Monero RPC adapter scaffold** (localhost default, auth token required, Tor/SOCKS guard for remote RPC)
-
-## CAET-QC (novel concept)
-
-**CAET-QC (Crypto-Agile Escrow Transcript with Quantum Canaries)** is an append-only, hash-chained escrow evidence log.
-
-Each escrow event carries:
-- `schema_version`, `type`, `created_at`, `nonce`
-- `payload` + canonical `payload_hash`
-- `prev_hash` (hash chain)
-- `sig_alg`, `hash_alg`, `key_id`
-- one or more signatures (`signatures[]`)
-
-**Quantum canaries** are hybrid-signature slots for high-value events (e.g. Ed25519 now + ML-DSA/SLH-DSA when configured). Policy can migrate from classical-accepted to hybrid-required when PQ rollout/trigger conditions are met.
-
-**What CAET-QC does NOT claim:** it does not make Monero or EVM quantum-safe. It makes marketplace evidence/control messages crypto-agile and migration-ready, and avoids sensitive on-chain data (hash anchors only, no PII/secrets).
-
-## Security posture
-
-- 2-of-3 Monero multisig escrow model (buyer/seller/arbiter) — *planned/enforced in protocol design; RPC flow scaffolded*
-- Tor-first transport intent (no UDP/WebRTC in Tor mode) — *planned enforcement*
-- Signed listings/orders/receipts (crypto-agile envelopes)
-- No on-chain PII or secrets; no custodial key storage
-- CAET-QC hash-chained escrow transcript + PQ canary signature slots
-- Monero RPC guardrails: localhost default, auth token required, remote RPC blocked unless explicitly routed via SOCKS/Tor mode
-
-## XMR wallet integration (local)
-
-The app detects local Monero binaries and exposes **status only**:
-
-- `monero-wallet-rpc`
-- `monero-wallet-cli`
-
-Expected local install path (used by this system): `/home/grok/.local/monero/`
-
-The GUI shows integration status; it does **not** display seeds, spend keys, balances, or remote node credentials.
-
-## Run locally (test)
-
-```bash
-# from repo root
-npm install
-npx vite build
-PORT=49737 RELAY_PORT=49736 TCP_PORT=49738 node server/index.cjs
-```
-
-Open: http://localhost:49737
-
-Quick API checks:
-```bash
-curl -s http://localhost:49737/api/bazaar/status
-curl -s http://localhost:49737/api/wallet/status
-```
-
-## Key files
-
-- `src/pages/Bazaar.tsx` — My dweb store GUI (demo products, CAET-QC/security posture)
-- `src/pages/Wallet.tsx` — XMR Wallet integration GUI (status only)
-- `server/api-bazaar.cjs` — Bazaar API scaffold (listings/orders/transitions)
-- `server/api-wallet.cjs` — local Monero wallet integration status API
-- `services/bazaar/crypto-agility.cjs` — CAET-QC crypto-agile envelope/hash/signature hooks
-- `services/bazaar/escrow-state-machine.cjs` — hash-chained escrow transcript/state transitions
-- `services/bazaar/monero-rpc-adapter.cjs` — hardened Monero RPC adapter scaffold
-- `docs/dweb-bazaar-concept-paper.md` — concept paper (markdown)
-- `docs/paper/` — LaTeX research paper source/images
+> **Status: P0 scaffold / research proposal. Not production-ready.** The current code does not yet bind every semantic event field in signatures, authenticate actor-to-key relationships, implement PQ signing/verification, provide independent transcript witnesses, complete Monero multisig settlement, or enforce marketplace-specific Tor-only egress. Do not use it with real funds or production-sensitive orders.
 
 ## Research paper
 
-- LaTeX source: `docs/paper/main.tex`
-- Figures: `docs/paper/images/`
-- Concept paper: `docs/dweb-bazaar-concept-paper.md`
+The latest research direction is **CAET-QC v0.5** (12 December 2026). The title and scope distinguish HNDL confidentiality from historical signature authenticity and introduce complete-event binding, policy-governed migration canaries, independent transcript checkpoints, and historical assurance renewal.
 
-The paper describes dweb-bazaar and the CAET-QC quantum-resilience/crypto-agility mechanism (defense-in-depth; no false "quantum-proof" claim).
+- [CAET-QC v0.5 research companion](docs/paper/concept-paper-v0.5.md)
+- [CAET-QC v0.5 protocol addendum (LaTeX)](docs/paper/caet-qc-v0.5-addendum.tex)
+- [Full LaTeX paper source and compiled PDF package](docs/paper/README.txt)
 
-## Safety / scope
+## CAET-QC proposal
 
-- Lawful digital goods/services only.
-- No custody of user funds.
-- No secrets/PII on-chain.
-- This is a research/prototype scaffold; security review and real Monero multisig/Tor enforcement are required before any production use.
+The proposed transcript event binds event ID, order ID, type, actor, role, sequence, timestamp, policy epoch, predecessor commitment, hash profile, and payload commitment to a canonical digest. Signatures must bind that complete digest. Verifiers must resolve keys through an authenticated registry and enforce role, revocation, and policy rules.
 
-## License
+A local hash chain alone is not independently append-only: an operator controlling its only copy can rewrite the history. The v0.5 design therefore proposes signed Merkle checkpoints retained by independent witnesses, inclusion/consistency proofs, and timely assurance renewal before legacy cryptographic assurance degrades.
 
-MIT (see `LICENSE`).
+The term **post-quantum migration canary** means a PQ attestation attached to selected transcript events before PQ verification becomes mandatory. It is not a quantum-capability warning sensor. Hybrid signatures must use reviewed profiles; this project does not invent a signature combiner.
+
+## Current implementation boundary
+
+- Envelope construction, payload hashing, Ed25519 verification hook, algorithm identifiers and PQ signature slots are present as scaffold.
+- Current Ed25519 verification binds the payload hash, not the complete semantic event body.
+- The custom JSON serializer is not a full RFC 8785 implementation.
+- Actor/key authentication and role authorization are not established by the current verifier.
+- ML-DSA/SLH-DSA slots are placeholders; no PQ provider is configured.
+- Independent checkpoints/witnesses are not implemented.
+- Monero multisig and marketplace-specific Tor egress remain incomplete.
+
+## Research references
+
+- IETF RFC 9955 — Hybrid Signature Spectrums (2026)
+- IETF RFC 9958 — Post-Quantum Cryptography for Engineers (2026)
+- RFC 9162 — Certificate Transparency v2.0
+- RFC 8785 — JSON Canonicalization Scheme
+- NIST IR 8547 — Transition to Post-Quantum Cryptography Standards (October 2026)
+- NIST FIPS 203, 204 and 205
+
+## Engineering priority
+
+1. Define the exact event schema and canonical encoding.
+2. Sign and verify the complete domain-separated event digest.
+3. Implement authenticated key registry, role authorization, revocation and recovery.
+4. Add anti-replay and monotonic policy epochs.
+5. Implement independent Merkle checkpoints, witnesses and consistency proofs.
+6. Integrate vetted PQ providers with test vectors and independent review.
+7. Validate Monero stagenet settlement and Tor-only egress separately.
